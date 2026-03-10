@@ -1,0 +1,1637 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RumeLiLM • Pivot Paşa</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <h1 class="headline">Rume<b>L</b>i<b>LM</b> <span class="muted">• Pivot Paşa</span></h1>
+  <div class="muted subhead">Excel yükle → sol tarafta tabloyu gör → sağda komut çalıştır.</div>
+
+  <div class="topbar card">
+    <div class="topbar-row align-start">
+      <div class="upload-block">
+        <div class="muted strong">Excel Yükle (.xlsx / .csv)</div>
+        <input id="file" type="file" accept=".xlsx,.csv" />
+      </div>
+      <div class="toolbar topbar-actions">
+        <button class="primary" onclick="upload()">Yükle</button>
+        <button onclick="download()">İndir</button>
+      </div>
+    </div>
+    <div class="topbar-row secondary">
+      <div class="sheet-select">
+        <div class="muted">Sheet seç</div>
+        <select id="sheet" onchange="loadSheet()"></select>
+      </div>
+      <div id="meta" class="muted meta">Dosya bekleniyor.</div>
+    </div>
+  </div>
+
+  <div class="row split">
+    <div class="card preview-pane">
+      <div class="pane-head">
+        <h3>Excel Önizleme</h3>
+        <div class="muted" id="rowCount">Toplam satır: -</div>
+      </div>
+      <div class="preview-controls">
+        <div class="control-group">
+          <div class="stepper" title="Adjust selected cell font size">
+            <button type="button" aria-label="Decrease font size" onclick="stepSelectedCellFont(-1)">-</button>
+            <input id="fontSizeValue" class="stepper-input" type="number" min="8" max="32" value="13" onchange="setSelectedCellFontFromInput()" />
+            <button type="button" aria-label="Increase font size" onclick="stepSelectedCellFont(1)">+</button>
+          </div>
+        </div>
+        <div class="control-group">
+          <select id="fontFamilySelect" class="font-family-select" onchange="setSelectedCellFontFamily()" title="Select font family">
+            <option value="Arial">Arial</option>
+            <option value="Arial Black">Arial Black</option>
+            <option value="Comic Sans MS">Comic Sans MS</option>
+            <option value="Courier New">Courier New</option>
+            <option value="Georgia">Georgia</option>
+            <option value="Impact">Impact</option>
+            <option value="Tahoma">Tahoma</option>
+            <option value="Times New Roman">Times New Roman</option>
+            <option value="Trebuchet MS">Trebuchet MS</option>
+            <option value="Verdana">Verdana</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label class="color-picker-label" title="Yazı rengi">
+            <input type="color" id="textColorPicker" value="#111827" onchange="setSelectedCellColor()" />
+            <span class="color-icon">A</span>
+          </label>
+          <label class="color-picker-label bg-color" title="Arka plan rengi">
+            <input type="color" id="bgColorPicker" value="#ffffff" onchange="setSelectedCellBackgroundColor()" />
+            <span class="color-icon bg-icon">■</span>
+          </label>
+        </div>
+        <div class="control-group">
+          <button type="button" class="format-btn" id="btnBold" aria-pressed="false" onclick="toggleSelectedStyle('bold')"><span class="fw">B</span></button>
+          <button type="button" class="format-btn" id="btnItalic" aria-pressed="false" onclick="toggleSelectedStyle('italic')"><span class="fi">I</span></button>
+          <button type="button" class="format-btn" id="btnUnderline" aria-pressed="false" onclick="toggleSelectedStyle('underline')"><span class="fu">U</span></button>
+          <button type="button" class="format-btn" id="btnAlign" onclick="cycleTextAlignment()" title="Yatay hizalama">←</button>
+          <button type="button" class="format-btn" id="btnVerticalAlign" onclick="cycleVerticalAlignment()" title="Dikey hizalama">↑</button>
+          <button type="button" class="format-btn" id="btnWrap" onclick="cycleTextWrap()" title="Metin kaydırılıyor">↲</button>
+        </div>
+      </div>
+      <div id="table" class="table-host"></div>
+    </div>
+
+    <div class="card side-pane">
+      <h3>Pivot Paşa</h3>
+      <div class="toolbar" style="margin-bottom: 12px;">
+        <button onclick="undo()" id="btnUndo" title="Geri Al (Ctrl+Z)" disabled>← Geri</button>
+        <button onclick="redo()" id="btnRedo" title="İleri Al (Ctrl+Y)" disabled>İleri →</button>
+        <span class="muted" id="versionInfo" style="margin-left: 8px;">v0</span>
+      </div>
+      <div class="mode-selector" style="margin-bottom: 12px;">
+        <button class="mode-btn" id="modeAnalyze" onclick="selectMode('analyze')">Analiz</button>
+        <button class="mode-btn active" id="modeEdit" onclick="selectMode('edit')">Düzenleme</button>
+      </div>
+      <textarea id="cmd" class="cmd-input" rows="3" placeholder="Örn: KDV %20 hesapla, Tutar üzerinden kdv_tutari kolonu ekle" onkeypress="if(event.key==='Enter' && !event.shiftKey) { event.preventDefault(); sendCmd(); }"></textarea>
+      <div class="spacer"></div>
+      <div class="toolbar" style="justify-content: flex-end;">
+        <button class="primary" onclick="sendCmd()">Uygula</button>
+      </div>
+      <div class="spacer"></div>
+      <div id="status" class="msg muted">Hazır.</div>
+      <div id="confirmButtons" style="display: none; margin-top: 12px;">
+        <div class="toolbar">
+          <button class="primary" onclick="confirmChange('apply')" style="background: #10b981;">✓ Uygula</button>
+          <button onclick="confirmChange('reject')" style="background: #ef4444; color: white;">✗ İptal Et</button>
+        </div>
+      </div>
+      <div class="spacer"></div>
+      <div class="spacer"></div>
+      <div class="spacer"></div>
+      <div class="spacer"></div>
+      <div class="muted">Komut örnekleri</div>
+      <div class="pill-row">
+        <span class="pill" onclick="fillCmd('Durum = Ödendi olanları getir')">Durum filtresi</span>
+        <span class="pill" onclick="fillCmd('KDV %20 hesapla, Tutar üzerinden kdv_tutari kolonu ekle')">KDV</span>
+        <span class="pill" onclick="fillCmd('Tutar sütunundaki verileri Tarih sütununa göre listele')">Sırala</span>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // ============ Local Mode - No Authentication ============
+  console.log('[RumeLiLM] Running in local mode - authentication disabled');
+  // ============ End Local Mode ============
+
+  let fileId = null;
+  let version = 0;
+  let maxVersion = 0;
+  let selectedMode = 'edit'; // 'analyze' or 'edit'
+  let pendingChangedCells = []; // Onay bekleyen değişiklik hücreleri
+
+  // Per-session column widths (px) keyed by column name
+  const columnWidths = {};
+  const MIN_COL_WIDTH = 80;
+  const MAX_COL_WIDTH = 640;
+  // Per-session row heights (px) keyed by row index (1-based)
+  const rowHeights = {};
+  const MIN_ROW_HEIGHT = 24;
+  const MAX_ROW_HEIGHT = 240;
+  // Font size control (px) for rendered table
+  let tableFontSize = 13;
+  const MIN_FONT = 8;
+  const MAX_FONT = 32;
+  // Per-cell font sizes and selection state
+  const cellFontSizes = {};
+  let selectedCell = null; // { row: string, col: string }
+  let selectedCellEl = null;
+  let selectedColumn = null; // Seçili sütun adı
+  let selectedColumnEls = []; // Seçili sütundaki tüm hücre elemanları
+  let selectedRow = null; // Seçili satır numarası
+  let selectedRowEls = []; // Seçili satırdaki tüm hücre elemanları
+  // Per-cell style flags
+  const cellStyles = {};
+
+  function setStatus(text, ok=true){
+    const el = document.getElementById('status');
+    el.className = 'msg ' + (ok ? 'ok' : 'bad');
+    el.textContent = text;
+  }
+
+  function setMeta(text){
+    document.getElementById('meta').textContent = text;
+  }
+
+  function updateHistoryButtons(){
+    const undoBtn = document.getElementById('btnUndo');
+    const redoBtn = document.getElementById('btnRedo');
+    const versionInfo = document.getElementById('versionInfo');
+    
+    if(undoBtn) undoBtn.disabled = !fileId || version <= 0;
+    if(redoBtn) redoBtn.disabled = !fileId || version >= maxVersion;
+    if(versionInfo) versionInfo.textContent = fileId ? `v${version}/${maxVersion}` : 'v0';
+  }
+
+  function fillCmd(t){
+    document.getElementById('cmd').value = t;
+  }
+
+  function selectMode(mode){
+    selectedMode = mode;
+    // Update button styles
+    document.getElementById('modeAnalyze').classList.toggle('active', mode === 'analyze');
+    document.getElementById('modeEdit').classList.toggle('active', mode === 'edit');
+  }
+
+  function getColumnLetter(index) {
+    // Excel tarzı sütun harfi: 0->A, 1->B, 25->Z, 26->AA, 27->AB...
+    let letter = '';
+    let num = index;
+    while (num >= 0) {
+      letter = String.fromCharCode(65 + (num % 26)) + letter;
+      num = Math.floor(num / 26) - 1;
+    }
+    return letter;
+  }
+
+  function renderPreviewHTML(preview){
+    // Build a plain HTML table from preview data
+    const cols = preview?.columns || [];
+    const rows = preview?.rows || [];
+    if(cols.length === 0){
+      document.getElementById('table').innerHTML = '<div class="muted">Önizleme yok.</div>';
+      return;
+    }
+    document.getElementById('rowCount').textContent = 'Toplam satır: ' + (preview.row_count ?? '-');
+    const colGroup = ['<col class="rownum-col" style="width:56px;">'];
+    for(const c of cols){
+      const w = getColWidth(c);
+      colGroup.push('<col data-col="'+escapeHtmlAttr(c)+'" style="width:'+w+'px;">');
+    }
+
+    let html = '';
+    // Thead: Sadece A-B-C sütun harfleri
+    html += '<div class="grid-wrap"><table><colgroup>'+colGroup.join('')+'</colgroup><thead><tr><th class="rownum">#</th>' + cols.map((c, idx) => '<th data-col="'+escapeHtmlAttr(c)+'">'+getColumnLetter(idx)+'</th>').join('') + '</tr></thead><tbody>';
+    
+    // Tbody: İlk satır başlıklar - başlangıçta bold ve büyük font uygula
+    cols.forEach(c => {
+      const key = cellKey('0', c);
+      if(!cellStyles[key]) {
+        cellStyles[key] = { bold: true };
+      }
+      if(!cellFontSizes[key]) {
+        cellFontSizes[key] = 16; // Varsayılan 13'ten büyük
+      }
+    });
+    
+    const headerCells = cols.map(c => {
+      const fs = getCellFontSize('0', c);
+      const st = getCellStyle('0', c);
+      const styleParts = [];
+      if(fs) styleParts.push('font-size:'+fs+'px;');
+      if(st.bold) styleParts.push('font-weight:700;');
+      if(st.italic) styleParts.push('font-style:italic;');
+      if(st.underline) styleParts.push('text-decoration:underline;');
+      if(st.fontFamily) styleParts.push('font-family:'+st.fontFamily+';');
+      if(st.color) styleParts.push('color:'+st.color+';');
+      if(st.backgroundColor) styleParts.push('background-color:'+st.backgroundColor+';');
+      if(st.textAlign) styleParts.push('text-align:'+st.textAlign+';');
+      if(st.verticalAlign) styleParts.push('vertical-align:'+st.verticalAlign+';');
+      const textWrap = st.textWrap || 'wrap';
+      if(textWrap === 'wrap') styleParts.push('white-space:normal;word-wrap:break-word;');
+      else if(textWrap === 'overflow') styleParts.push('white-space:nowrap;overflow:visible;');
+      else if(textWrap === 'clip') styleParts.push('white-space:nowrap;overflow:hidden;text-overflow:ellipsis;');
+      const style = styleParts.length ? ' style="'+styleParts.join(' ')+'"' : '';
+      return '<td data-row="0" data-col="'+escapeHtmlAttr(c)+'"'+style+'>'+escapeHtml(c)+'</td>';
+    }).join('');
+    html += '<tr data-row="0"><td class="rownum" data-row="0">0</td>' + headerCells + '</tr>';
+    
+    // Veri satırları
+    for(let i=0; i<rows.length; i++){
+      const r = rows[i];
+      const rowIdx = i + 1;
+      const h = getRowHeight(rowIdx);
+      const cells = cols.map(c => {
+        const fs = getCellFontSize(rowIdx, c);
+        const st = getCellStyle(rowIdx, c);
+        const styleParts = [];
+        if(fs) styleParts.push('font-size:'+fs+'px;');
+        if(st.bold) styleParts.push('font-weight:700;');
+        if(st.italic) styleParts.push('font-style:italic;');
+        if(st.underline) styleParts.push('text-decoration:underline;');
+        if(st.fontFamily) styleParts.push('font-family:'+st.fontFamily+';');
+        if(st.color) styleParts.push('color:'+st.color+';');
+        if(st.backgroundColor) styleParts.push('background-color:'+st.backgroundColor+';');
+        if(st.textAlign) styleParts.push('text-align:'+st.textAlign+';');
+        if(st.verticalAlign) styleParts.push('vertical-align:'+st.verticalAlign+';');
+        // Text wrap handling - default to wrap
+        const textWrap = st.textWrap || 'wrap';
+        if(textWrap === 'wrap') styleParts.push('white-space:normal;word-wrap:break-word;');
+        else if(textWrap === 'overflow') styleParts.push('white-space:nowrap;overflow:visible;');
+        else if(textWrap === 'clip') styleParts.push('white-space:nowrap;overflow:hidden;text-overflow:ellipsis;');
+        const style = styleParts.length ? ' style="'+styleParts.join(' ')+'"' : '';
+        return '<td data-row="'+rowIdx+'" data-col="'+escapeHtmlAttr(c)+'"'+style+'>'+escapeHtml(r[c] ?? '')+'</td>';
+      }).join('');
+      html += '<tr data-row="'+rowIdx+'" style="height:'+h+'px;"><td class="rownum" data-row="'+rowIdx+'">'+rowIdx+'<span class="row-resizer"></span></td>' + cells + '</tr>';
+    }
+    html += '</tbody></table></div>';
+    const host = document.getElementById('table');
+    host.innerHTML = html;
+    attachColumnResizeHandlers(host);
+    attachRowResizeHandlers(host);
+    attachCellSelectionHandlers(host);
+    attachColumnSelectionHandlers(host);
+    attachRowSelectionHandlers(host);
+    restoreSelection(host);
+    applyChangedCellsHighlight(host);
+  }
+
+  function applyChangedCellsHighlight(host) {
+    // Önce tüm highlight'ları temizle
+    const allCells = host.querySelectorAll('td.highlight-pending');
+    allCells.forEach(td => td.classList.remove('highlight-pending'));
+    
+    // Değişen hücrelere highlight ekle
+    if (pendingChangedCells && pendingChangedCells.length > 0) {
+      pendingChangedCells.forEach(cell => {
+        const row = cell.row;
+        const col = cell.col;
+        const td = host.querySelector(`td[data-row="${row}"][data-col="${escapeCssIdent(col)}"]`);
+        if (td) {
+          td.classList.add('highlight-pending');
+        }
+      });
+    }
+  }
+
+  function clearChangedCellsHighlight() {
+    pendingChangedCells = [];
+    const host = document.getElementById('table');
+    if (host) {
+      const allCells = host.querySelectorAll('td.highlight-pending');
+      allCells.forEach(td => td.classList.remove('highlight-pending'));
+    }
+  }
+
+  function renderPreview(preview){
+    renderPreviewHTML(preview);
+    applyTableFontSize(tableFontSize);
+  }
+
+  function escapeHtml(x){
+    return String(x)
+      .replaceAll('&','&amp;')
+      .replaceAll('<','&lt;')
+      .replaceAll('>','&gt;')
+      .replaceAll('"','&quot;')
+      .replaceAll("'",'&#039;');
+  }
+
+  function escapeHtmlAttr(x){
+    return escapeHtml(x).replaceAll('"','&quot;');
+  }
+
+  function clamp(v, min, max){
+    return Math.min(max, Math.max(min, v));
+  }
+
+  function escapeCssIdent(x){
+    if(window.CSS && CSS.escape){
+      return CSS.escape(x);
+    }
+    return String(x).replace(/[^a-zA-Z0-9_-]/g, '\\$&');
+  }
+
+  function getColWidth(col){
+    return columnWidths[col] ?? 180;
+  }
+
+  function getRowHeight(rowIdx){
+    return rowHeights[rowIdx] ?? 32;
+  }
+
+  function cellKey(rowIdx, col){
+    return rowIdx + ':' + col;
+  }
+
+  function getCellFontSize(rowIdx, col){
+    return cellFontSizes[cellKey(rowIdx, col)] ?? null;
+  }
+
+  function getCellStyle(rowIdx, col){
+    return cellStyles[cellKey(rowIdx, col)] ?? {};
+  }
+
+  function applyTableFontSize(size){
+    const host = document.getElementById('table');
+    if(!host) return;
+    const clamped = clamp(size, MIN_FONT, MAX_FONT);
+    host.style.setProperty('--table-font-size', clamped + 'px');
+    tableFontSize = clamped;
+    const input = document.getElementById('fontSizeValue');
+    if(input && !selectedCell) input.value = clamped;
+  }
+
+  function setSelectedCellFontFromInput(){
+    const input = document.getElementById('fontSizeValue');
+    if(!input) return;
+    const val = parseInt(input.value, 10);
+    if(Number.isFinite(val)){
+      applyFontToSelectedCell(val);
+    }
+  }
+
+  function setSelectedCellFontFamily(){
+    const fontSelect = document.getElementById('fontFamilySelect');
+    if(!fontSelect) return;
+    const fontFamily = fontSelect.value;
+    
+    // Eğer satır seçiliyse, tüm satıra uygula
+    if(selectedRow && selectedRowEls.length > 0){
+      selectedRowEls.forEach(td => {
+        const row = td.dataset.row;
+        const col = td.dataset.col;
+        if(!row || !col) return;
+        const key = cellKey(row, col);
+        const current = cellStyles[key] ?? {};
+        cellStyles[key] = { ...current, fontFamily: fontFamily };
+        applyStyleToCellElement(row, col);
+      });
+      setStatus('Font ailesi "' + fontFamily + '" satıra uygulandı.', true);
+      return;
+    }
+    
+    // Eğer sütun seçiliyse, tüm sütuna uygula
+    if(selectedColumn && selectedColumnEls.length > 0){
+      selectedColumnEls.forEach(td => {
+        const row = td.dataset.row;
+        const col = td.dataset.col;
+        if(!row || !col) return;
+        const key = cellKey(row, col);
+        const current = cellStyles[key] ?? {};
+        cellStyles[key] = { ...current, fontFamily: fontFamily };
+        applyStyleToCellElement(row, col);
+      });
+      setStatus('Font ailesi "' + fontFamily + '" sütuna uygulandı.', true);
+      return;
+    }
+    
+    // Tek hücre seçiliyse
+    if(!selectedCell){
+      setStatus('Önce bir hücre, satır veya sütun seçin.', false);
+      return;
+    }
+    const key = cellKey(selectedCell.row, selectedCell.col);
+    const current = cellStyles[key] ?? {};
+    cellStyles[key] = { ...current, fontFamily: fontFamily };
+    applyStyleToCellElement(selectedCell.row, selectedCell.col);
+    setStatus('Font ailesi "' + fontFamily + '" olarak değiştirildi.', true);
+  }
+
+  function setSelectedCellColor(){
+    const colorPicker = document.getElementById('textColorPicker');
+    if(!colorPicker) return;
+    const color = colorPicker.value;
+    
+    // Eğer satır seçiliyse, tüm satıra uygula
+    if(selectedRow && selectedRowEls.length > 0){
+      selectedRowEls.forEach(td => {
+        const row = td.dataset.row;
+        const col = td.dataset.col;
+        if(!row || !col) return;
+        const key = cellKey(row, col);
+        const current = cellStyles[key] ?? {};
+        cellStyles[key] = { ...current, color: color };
+        applyStyleToCellElement(row, col);
+      });
+      setStatus('Yazı rengi satıra uygulandı.', true);
+      return;
+    }
+    
+    // Eğer sütun seçiliyse, tüm sütuna uygula
+    if(selectedColumn && selectedColumnEls.length > 0){
+      selectedColumnEls.forEach(td => {
+        const row = td.dataset.row;
+        const col = td.dataset.col;
+        if(!row || !col) return;
+        const key = cellKey(row, col);
+        const current = cellStyles[key] ?? {};
+        cellStyles[key] = { ...current, color: color };
+        applyStyleToCellElement(row, col);
+      });
+      setStatus('Yazı rengi sütuna uygulandı.', true);
+      return;
+    }
+    
+    // Tek hücre seçiliyse
+    if(!selectedCell){
+      setStatus('Önce bir hücre, satır veya sütun seçin.', false);
+      return;
+    }
+    const key = cellKey(selectedCell.row, selectedCell.col);
+    const current = cellStyles[key] ?? {};
+    cellStyles[key] = { ...current, color: color };
+    applyStyleToCellElement(selectedCell.row, selectedCell.col);
+    setStatus('Yazı rengi değiştirildi.', true);
+  }
+
+  function setSelectedCellBackgroundColor(){
+    const bgColorPicker = document.getElementById('bgColorPicker');
+    if(!bgColorPicker) return;
+    const bgColor = bgColorPicker.value;
+    
+    // Eğer satır seçiliyse, tüm satıra uygula
+    if(selectedRow && selectedRowEls.length > 0){
+      selectedRowEls.forEach(td => {
+        const row = td.dataset.row;
+        const col = td.dataset.col;
+        if(!row || !col) return;
+        const key = cellKey(row, col);
+        const current = cellStyles[key] ?? {};
+        cellStyles[key] = { ...current, backgroundColor: bgColor };
+        applyStyleToCellElement(row, col);
+      });
+      setStatus('Arka plan rengi satıra uygulandı.', true);
+      return;
+    }
+    
+    // Eğer sütun seçiliyse, tüm sütuna uygula
+    if(selectedColumn && selectedColumnEls.length > 0){
+      selectedColumnEls.forEach(td => {
+        const row = td.dataset.row;
+        const col = td.dataset.col;
+        if(!row || !col) return;
+        const key = cellKey(row, col);
+        const current = cellStyles[key] ?? {};
+        cellStyles[key] = { ...current, backgroundColor: bgColor };
+        applyStyleToCellElement(row, col);
+      });
+      setStatus('Arka plan rengi sütuna uygulandı.', true);
+      return;
+    }
+    
+    // Tek hücre seçiliyse
+    if(!selectedCell){
+      setStatus('Önce bir hücre, satır veya sütun seçin.', false);
+      return;
+    }
+    const key = cellKey(selectedCell.row, selectedCell.col);
+    const current = cellStyles[key] ?? {};
+    cellStyles[key] = { ...current, backgroundColor: bgColor };
+    applyStyleToCellElement(selectedCell.row, selectedCell.col);
+    setStatus('Arka plan rengi değiştirildi.', true);
+  }
+
+  function cycleTextAlignment(){
+    // Eğer satır seçiliyse, tüm satıra uygula
+    if(selectedRow && selectedRowEls.length > 0){
+      const firstTd = selectedRowEls[0];
+      const firstKey = cellKey(firstTd.dataset.row, firstTd.dataset.col);
+      const current = cellStyles[firstKey] ?? {};
+      const currentAlign = current.textAlign || 'left';
+      
+      let nextAlign;
+      if(currentAlign === 'left') nextAlign = 'center';
+      else if(currentAlign === 'center') nextAlign = 'right';
+      else nextAlign = 'left';
+      
+      selectedRowEls.forEach(td => {
+        const row = td.dataset.row;
+        const col = td.dataset.col;
+        if(!row || !col) return;
+        const key = cellKey(row, col);
+        const curr = cellStyles[key] ?? {};
+        cellStyles[key] = {... curr, textAlign: nextAlign };
+        applyStyleToCellElement(row, col);
+      });
+      
+      updateAlignButton(nextAlign);
+      const alignText = nextAlign === 'left' ? 'sola' : nextAlign === 'center' ? 'ortaya' : 'sağa';
+      setStatus('Satır ' + alignText + ' hizalandı.', true);
+      return;
+    }
+    
+    // Eğer sütun seçiliyse, tüm sütuna uygula
+    if(selectedColumn && selectedColumnEls.length > 0){
+      // İlk hücrenin mevcut durumunu al
+      const firstTd = selectedColumnEls[0];
+      const firstKey = cellKey(firstTd.dataset.row, firstTd.dataset.col);
+      const current = cellStyles[firstKey] ?? {};
+      const currentAlign = current.textAlign || 'left';
+      
+      // Cycle: left → center → right → left
+      let nextAlign;
+      if(currentAlign === 'left') nextAlign = 'center';
+      else if(currentAlign === 'center') nextAlign = 'right';
+      else nextAlign = 'left';
+      
+      selectedColumnEls.forEach(td => {
+        const row = td.dataset.row;
+        const col = td.dataset.col;
+        if(!row || !col) return;
+        const key = cellKey(row, col);
+        const curr = cellStyles[key] ?? {};
+        cellStyles[key] = { ...curr, textAlign: nextAlign };
+        applyStyleToCellElement(row, col);
+      });
+      
+      updateAlignButton(nextAlign);
+      const alignText = nextAlign === 'left' ? 'sola' : nextAlign === 'center' ? 'ortaya' : 'sağa';
+      setStatus('Sütun ' + alignText + ' hizalandı.', true);
+      return;
+    }
+    
+    // Tek hücre seçiliyse
+    if(!selectedCell){
+      setStatus('Önce bir hücre, satır veya sütun seçin.', false);
+      return;
+    }
+    const key = cellKey(selectedCell.row, selectedCell.col);
+    const current = cellStyles[key] ?? {};
+    const currentAlign = current.textAlign || 'left';
+    
+    // Cycle: left → center → right → left
+    let nextAlign;
+    if(currentAlign === 'left') nextAlign = 'center';
+    else if(currentAlign === 'center') nextAlign = 'right';
+    else nextAlign = 'left';
+    
+    cellStyles[key] = { ...current, textAlign: nextAlign };
+    applyStyleToCellElement(selectedCell.row, selectedCell.col);
+    updateAlignButton(nextAlign);
+    
+    const alignText = nextAlign === 'left' ? 'sola' : nextAlign === 'center' ? 'ortaya' : 'sağa';
+    setStatus('Metin ' + alignText + ' hizalandı.', true);
+  }
+
+  function updateAlignButton(align){
+    const btn = document.getElementById('btnAlign');
+    if(!btn) return;
+    if(align === 'left'){
+      btn.innerHTML = '←';
+      btn.title = 'Sola hizalı (Yatay)';
+    }else if(align === 'center'){
+      btn.innerHTML = '↕';
+      btn.title = 'Ortaya hizalı (Yatay)';
+    }else{
+      btn.innerHTML = '→';
+      btn.title = 'Sağa hizalı (Yatay)';
+    }
+  }
+
+  function cycleVerticalAlignment(){
+    // Eğer satır seçiliyse, tüm satıra uygula
+    if(selectedRow && selectedRowEls.length > 0){
+      const firstTd = selectedRowEls[0];
+      const firstKey = cellKey(firstTd.dataset.row, firstTd.dataset.col);
+      const current = cellStyles[firstKey] ?? {};
+      const currentAlign = current.verticalAlign || 'top';
+      
+      let nextAlign;
+      if(currentAlign === 'top') nextAlign = 'middle';
+      else if(currentAlign === 'middle') nextAlign = 'bottom';
+      else nextAlign = 'top';
+      
+      selectedRowEls.forEach(td => {
+        const row = td.dataset.row;
+        const col = td.dataset.col;
+        if(!row || !col) return;
+        const key = cellKey(row, col);
+        const curr = cellStyles[key] ?? {};
+        cellStyles[key] = { ...curr, verticalAlign: nextAlign };
+        applyStyleToCellElement(row, col);
+      });
+      
+      updateVerticalAlignButton(nextAlign);
+      const alignText = nextAlign === 'top' ? 'üste' : nextAlign === 'middle' ? 'ortaya' : 'alta';
+      setStatus('Satır dikeyde ' + alignText + ' hizalandı.', true);
+      return;
+    }
+    
+    // Eğer sütun seçiliyse, tüm sütuna uygula
+    if(selectedColumn && selectedColumnEls.length > 0){
+      // İlk hücrenin mevcut durumunu al
+      const firstTd = selectedColumnEls[0];
+      const firstKey = cellKey(firstTd.dataset.row, firstTd.dataset.col);
+      const current = cellStyles[firstKey] ?? {};
+      const currentAlign = current.verticalAlign || 'top';
+      
+      // Cycle: top → middle → bottom → top
+      let nextAlign;
+      if(currentAlign === 'top') nextAlign = 'middle';
+      else if(currentAlign === 'middle') nextAlign = 'bottom';
+      else nextAlign = 'top';
+      
+      selectedColumnEls.forEach(td => {
+        const row = td.dataset.row;
+        const col = td.dataset.col;
+        if(!row || !col) return;
+        const key = cellKey(row, col);
+        const curr = cellStyles[key] ?? {};
+        cellStyles[key] = { ...curr, verticalAlign: nextAlign };
+        applyStyleToCellElement(row, col);
+      });
+      
+      updateVerticalAlignButton(nextAlign);
+      const alignText = nextAlign === 'top' ? 'üste' : nextAlign === 'middle' ? 'ortaya' : 'alta';
+      setStatus('Sütun dikeyde ' + alignText + ' hizalandı.', true);
+      return;
+    }
+    
+    // Tek hücre seçiliyse
+    if(!selectedCell){
+      setStatus('Önce bir hücre veya sütun seçin.', false);
+      return;
+    }
+    const key = cellKey(selectedCell.row, selectedCell.col);
+    const current = cellStyles[key] ?? {};
+    const currentAlign = current.verticalAlign || 'top';
+    
+    // Cycle: top → middle → bottom → top
+    let nextAlign;
+    if(currentAlign === 'top') nextAlign = 'middle';
+    else if(currentAlign === 'middle') nextAlign = 'bottom';
+    else nextAlign = 'top';
+    
+    cellStyles[key] = { ...current, verticalAlign: nextAlign };
+    applyStyleToCellElement(selectedCell.row, selectedCell.col);
+    updateVerticalAlignButton(nextAlign);
+    
+    const alignText = nextAlign === 'top' ? 'üste' : nextAlign === 'middle' ? 'ortaya' : 'alta';
+    setStatus('Metin dikeyde ' + alignText + ' hizalandı.', true);
+  }
+
+  function updateVerticalAlignButton(align){
+    const btn = document.getElementById('btnVerticalAlign');
+    if(!btn) return;
+    if(align === 'top'){
+      btn.innerHTML = '↑';
+      btn.title = 'Üste hizalı (Dikey)';
+    }else if(align === 'middle'){
+      btn.innerHTML = '↕';
+      btn.title = 'Ortaya hizalı (Dikey)';
+    }else{
+      btn.innerHTML = '↓';
+      btn.title = 'Alta hizalı (Dikey)';
+    }
+  }
+
+  function cycleTextWrap(){
+    // Eğer satır seçiliyse, tüm satıra uygula
+    if(selectedRow && selectedRowEls.length > 0){
+      const firstTd = selectedRowEls[0];
+      const firstKey = cellKey(firstTd.dataset.row, firstTd.dataset.col);
+      const current = cellStyles[firstKey] ?? {};
+      const currentWrap = current.textWrap || 'wrap';
+      
+      let nextWrap;
+      if(currentWrap === 'wrap') nextWrap = 'clip';
+      else if(currentWrap === 'clip') nextWrap = 'overflow';
+      else nextWrap = 'wrap';
+      
+      selectedRowEls.forEach(td => {
+        const row = td.dataset.row;
+        const col = td.dataset.col;
+        if(!row || !col) return;
+        const key = cellKey(row, col);
+        const curr = cellStyles[key] ?? {};
+        cellStyles[key] = { ...curr, textWrap: nextWrap };
+        applyStyleToCellElement(row, col);
+      });
+      
+      updateWrapButton(nextWrap);
+      const wrapText = nextWrap === 'overflow' ? 'taşıyor' : nextWrap === 'wrap' ? 'kaydırılıyor' : 'kırpılıyor';
+      setStatus('Satır metni ' + wrapText + '.', true);
+      return;
+    }
+    
+    // Eğer sütun seçiliyse, tüm sütuna uygula
+    if(selectedColumn && selectedColumnEls.length > 0){
+      // İlk hücrenin mevcut durumunu al
+      const firstTd = selectedColumnEls[0];
+      const firstKey = cellKey(firstTd.dataset.row, firstTd.dataset.col);
+      const current = cellStyles[firstKey] ?? {};
+      const currentWrap = current.textWrap || 'wrap';
+      
+      // Cycle: wrap → clip → overflow → wrap
+      let nextWrap;
+      if(currentWrap === 'wrap') nextWrap = 'clip';
+      else if(currentWrap === 'clip') nextWrap = 'overflow';
+      else nextWrap = 'wrap';
+      
+      selectedColumnEls.forEach(td => {
+        const row = td.dataset.row;
+        const col = td.dataset.col;
+        if(!row || !col) return;
+        const key = cellKey(row, col);
+        const curr = cellStyles[key] ?? {};
+        cellStyles[key] = { ...curr, textWrap: nextWrap };
+        applyStyleToCellElement(row, col);
+      });
+      
+      updateWrapButton(nextWrap);
+      const wrapText = nextWrap === 'overflow' ? 'taşıyor' : nextWrap === 'wrap' ? 'kaydırılıyor' : 'kırpılıyor';
+      setStatus('Sütun metni ' + wrapText + '.', true);
+      return;
+    }
+    
+    // Tek hücre seçiliyse
+    if(!selectedCell){
+      setStatus('Önce bir hücre veya sütun seçin.', false);
+      return;
+    }
+    const key = cellKey(selectedCell.row, selectedCell.col);
+    const current = cellStyles[key] ?? {};
+    const currentWrap = current.textWrap || 'wrap';
+    
+    // Cycle: wrap → clip → overflow → wrap
+    let nextWrap;
+    if(currentWrap === 'wrap') nextWrap = 'clip';
+    else if(currentWrap === 'clip') nextWrap = 'overflow';
+    else nextWrap = 'wrap';
+    
+    cellStyles[key] = { ...current, textWrap: nextWrap };
+    applyStyleToCellElement(selectedCell.row, selectedCell.col);
+    updateWrapButton(nextWrap);
+    
+    const wrapText = nextWrap === 'overflow' ? 'taşıyor' : nextWrap === 'wrap' ? 'kaydırılıyor' : 'kırpılıyor';
+    setStatus('Metin ' + wrapText + '.', true);
+  }
+
+  function updateWrapButton(wrap){
+    const btn = document.getElementById('btnWrap');
+    if(!btn) return;
+    if(wrap === 'overflow'){
+      btn.innerHTML = '↗';
+      btn.title = 'Metin taşıyor';
+    }else if(wrap === 'wrap'){
+      btn.innerHTML = '↲';
+      btn.title = 'Metin kaydırılıyor';
+    }else{
+      btn.innerHTML = '✂';
+      btn.title = 'Metin kırpılıyor';
+    }
+  }
+
+  function setTextAlignment(align){
+    if(!selectedCell){
+      setStatus('Önce bir hücre seçin.', false);
+      return;
+    }
+    const key = cellKey(selectedCell.row, selectedCell.col);
+    const current = cellStyles[key] ?? {};
+    cellStyles[key] = { ...current, textAlign: align };
+    applyStyleToCellElement(selectedCell.row, selectedCell.col);
+    updateAlignButton(align);
+    const alignText = align === 'left' ? 'sola' : align === 'center' ? 'ortaya' : 'sağa';
+    setStatus('Metin ' + alignText + ' hizalandı.', true);
+  }
+
+  function stepSelectedCellFont(delta){
+    const base = selectedCell ? (getCellFontSize(selectedCell.row, selectedCell.col) ?? tableFontSize) : tableFontSize;
+    applyFontToSelectedCell(base + delta);
+  }
+
+  function applyFontToSelectedCell(size){
+    const clamped = clamp(size, MIN_FONT, MAX_FONT);
+    
+    // Eğer satır seçiliyse, tüm satıra uygula
+    if(selectedRow && selectedRowEls.length > 0){
+      selectedRowEls.forEach(td => {
+        const row = td.dataset.row;
+        const col = td.dataset.col;
+        if(!row || !col) return;
+        const key = cellKey(row, col);
+        cellFontSizes[key] = clamped;
+        td.style.fontSize = clamped + 'px';
+      });
+      const input = document.getElementById('fontSizeValue');
+      if(input) input.value = clamped;
+      setStatus('Font boyutu satıra uygulandı.', true);
+      return;
+    }
+    
+    // Eğer sütun seçiliyse, tüm sütuna uygula
+    if(selectedColumn && selectedColumnEls.length > 0){
+      selectedColumnEls.forEach(td => {
+        const row = td.dataset.row;
+        const col = td.dataset.col;
+        if(!row || !col) return;
+        const key = cellKey(row, col);
+        cellFontSizes[key] = clamped;
+        td.style.fontSize = clamped + 'px';
+      });
+      const input = document.getElementById('fontSizeValue');
+      if(input) input.value = clamped;
+      setStatus('Font boyutu sütuna uygulandı.', true);
+      return;
+    }
+    
+    // Tek hücre seçiliyse
+    if(!selectedCell){
+      setStatus('Önce bir hücre, satır veya sütun seçin.', false);
+      return;
+    }
+    const key = cellKey(selectedCell.row, selectedCell.col);
+    cellFontSizes[key] = clamped;
+    const input = document.getElementById('fontSizeValue');
+    if(input) input.value = clamped;
+    const cellEl = findCellElement(selectedCell.row, selectedCell.col);
+    if(cellEl){
+      cellEl.style.fontSize = clamped + 'px';
+      cellEl.classList.add('cell-selected');
+      selectedCellEl = cellEl;
+    }
+    refreshFormatButtons();
+    setStatus('Font boyutu güncellendi.', true);
+  }
+
+  function attachColumnResizeHandlers(host){
+    const table = host.querySelector('table');
+    if(!table) return;
+    const headers = table.querySelectorAll('thead th[data-col]');
+    headers.forEach(th => {
+      // Add draggable handle and edge-based detection
+      th.classList.add('resizable');
+      const handle = document.createElement('span');
+      handle.className = 'col-resizer';
+      handle.addEventListener('mousedown', e => startResize(e, th, table));
+      th.appendChild(handle);
+      th.addEventListener('mousedown', e => maybeStartResizeFromEdge(e, th, table));
+      th.addEventListener('mousemove', e => updateResizeHover(e, th, table));
+      th.addEventListener('mouseleave', () => {
+        th.classList.remove('resize-hot');
+        table.classList.remove('resize-hot');
+        document.body.style.cursor = '';
+      });
+    });
+  }
+
+  function attachCellSelectionHandlers(host){
+    const table = host.querySelector('table');
+    if(!table) return;
+    const cells = table.querySelectorAll('tbody td[data-col]');
+    cells.forEach(td => {
+      td.addEventListener('click', () => selectCell(td));
+    });
+  }
+
+  function attachColumnSelectionHandlers(host){
+    const table = host.querySelector('table');
+    if(!table) return;
+    const headers = table.querySelectorAll('thead th[data-col]');
+    headers.forEach(th => {
+      th.addEventListener('click', (e) => {
+        // Resize handle'a tıklamaysa sütun seçme
+        if(e.target.classList.contains('col-resizer')) return;
+        selectColumn(th.dataset.col);
+      });
+    });
+  }
+  
+  function attachRowSelectionHandlers(host){
+    const table = host.querySelector('table');
+    if(!table) return;
+    const rownums = table.querySelectorAll('td.rownum[data-row]');
+    rownums.forEach(td => {
+      td.addEventListener('click', (e) => {
+        // Resize handle'a tıklamaysa satır seçme
+        if(e.target.classList.contains('row-resizer')) return;
+        selectRow(td.dataset.row);
+      });
+    });
+  }
+  
+  function clearColumnSelection(){
+    if(selectedColumn){
+      selectedColumnEls.forEach(el => el.classList.remove('column-selected'));
+      selectedColumnEls = [];
+      selectedColumn = null;
+    }
+  }
+  
+  function clearRowSelection(){
+    if(selectedRow){
+      selectedRowEls.forEach(el => el.classList.remove('row-selected'));
+      selectedRowEls = [];
+      selectedRow = null;
+    }
+  }
+
+  function selectColumn(colName) {
+    if(!colName) return;
+    
+    // Eğer aynı sütun tekrar seçiliyorsa, seçimi kaldır
+    if(selectedColumn === colName){
+      selectedColumnEls.forEach(el => el.classList.remove('column-selected'));
+      selectedColumnEls = [];
+      selectedColumn = null;
+      setStatus('Sütun seçimi kaldırıldı.', true);
+      return;
+    }
+    
+    // Önceki seçimleri temizle
+    if(selectedCellEl){
+      selectedCellEl.classList.remove('cell-selected');
+      selectedCellEl = null;
+    }
+    selectedCell = null;
+    clearRowSelection();
+    
+    selectedColumnEls.forEach(el => el.classList.remove('column-selected'));
+    selectedColumnEls = [];
+    
+    // Sütunu seç
+    selectedColumn = colName;
+    const host = document.getElementById('table');
+    if(!host) return;
+    const table = host.querySelector('table');
+    if(!table) return;
+    
+    const colCells = table.querySelectorAll('td[data-col="'+escapeCssIdent(colName)+'"]');
+    colCells.forEach(td => {
+      td.classList.add('column-selected');
+      selectedColumnEls.push(td);
+    });
+    
+    setStatus('Sütun seçildi: ' + colName, true);
+  }
+  
+  function selectRow(rowNum) {
+    if(!rowNum && rowNum !== '0') return;
+    
+    // Eğer aynı satır tekrar seçiliyorsa, seçimi kaldır
+    if(selectedRow === rowNum){
+      selectedRowEls.forEach(el => el.classList.remove('row-selected'));
+      selectedRowEls = [];
+      selectedRow = null;
+      setStatus('Satır seçimi kaldırıldı.', true);
+      return;
+    }
+    
+    // Önceki seçimleri temizle
+    if(selectedCellEl){
+      selectedCellEl.classList.remove('cell-selected');
+      selectedCellEl = null;
+    }
+    selectedCell = null;
+    
+    clearColumnSelection();
+    
+    selectedRowEls.forEach(el => el.classList.remove('row-selected'));
+    selectedRowEls = [];
+    
+    // Satırı seç
+    selectedRow = rowNum;
+    const host = document.getElementById('table');
+    if(!host) return;
+    const table = host.querySelector('table');
+    if(!table) return;
+    
+    const rowCells = table.querySelectorAll('td[data-row="'+rowNum+'"][data-col]');
+    rowCells.forEach(td => {
+      td.classList.add('row-selected');
+      selectedRowEls.push(td);
+    });
+    
+    setStatus('Satır seçildi: ' + rowNum, true);
+  }
+
+  function startResize(event, th, table){
+    event.preventDefault();
+    const colName = th.dataset.col;
+    if(!colName) return;
+    // Match all col elements for this column
+    const colSelector = 'col[data-col="' + escapeCssIdent(colName) + '"]';
+    const colEls = table.querySelectorAll(colSelector);
+    const startWidth = th.getBoundingClientRect().width;
+    const startX = event.clientX;
+
+    table.classList.add('resize-hot');
+    document.body.style.cursor = 'col-resize';
+
+    function onMove(ev){
+      const delta = ev.clientX - startX;
+      const newWidth = clamp(startWidth + delta, MIN_COL_WIDTH, MAX_COL_WIDTH);
+      colEls.forEach(c => { c.style.width = newWidth + 'px'; });
+      th.style.width = newWidth + 'px';
+      columnWidths[colName] = newWidth;
+    }
+
+    function onUp(){
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+      th.classList.remove('is-resizing');
+      table.classList.remove('resize-hot');
+      document.body.style.cursor = '';
+    }
+
+    th.classList.add('is-resizing');
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }
+
+  function maybeStartResizeFromEdge(event, th, table){
+    const boundary = 12;
+    const rect = th.getBoundingClientRect();
+    const dist = rect.right - event.clientX;
+    if(dist <= boundary && dist >= 0){
+      startResize(event, th, table);
+    }
+  }
+
+  function updateResizeHover(event, th, table){
+    const boundary = 12;
+    const rect = th.getBoundingClientRect();
+    const dist = rect.right - event.clientX;
+    const hot = dist <= boundary && dist >= 0;
+    th.classList.toggle('resize-hot', hot);
+    table.classList.toggle('resize-hot', hot);
+    document.body.style.cursor = hot ? 'col-resize' : '';
+  }
+
+  function toggleSelectedStyle(styleKey){
+    // Eğer satır seçiliyse, tüm satıra uygula
+    if(selectedRow && selectedRowEls.length > 0){
+      selectedRowEls.forEach(td => {
+        const row = td.dataset.row;
+        const col = td.dataset.col;
+        if(!row || !col) return;
+        const key = cellKey(row, col);
+        const current = cellStyles[key] ?? {};
+        const nextVal = !current[styleKey];
+        cellStyles[key] = { ...current, [styleKey]: nextVal };
+        applyStyleToCellElement(row, col);
+      });
+      refreshFormatButtons();
+      setStatus(`${styleKey} satıra uygulandı.`, true);
+      return;
+    }
+    
+    // Eğer sütun seçiliyse, tüm sütuna uygula
+    if(selectedColumn && selectedColumnEls.length > 0){
+      selectedColumnEls.forEach(td => {
+        const row = td.dataset.row;
+        const col = td.dataset.col;
+        if(!row || !col) return;
+        const key = cellKey(row, col);
+        const current = cellStyles[key] ?? {};
+        const nextVal = !current[styleKey];
+        cellStyles[key] = { ...current, [styleKey]: nextVal };
+        applyStyleToCellElement(row, col);
+      });
+      refreshFormatButtons();
+      setStatus(`${styleKey} sütuna uygulandı.`, true);
+      return;
+    }
+    
+    // Tek hücre seçiliyse
+    if(!selectedCell){
+      setStatus('Önce bir hücre, satır veya sütun seçin.', false);
+      return;
+    }
+    const key = cellKey(selectedCell.row, selectedCell.col);
+    const current = cellStyles[key] ?? {};
+    const nextVal = !current[styleKey];
+    cellStyles[key] = { ...current, [styleKey]: nextVal };
+    applyStyleToCellElement(selectedCell.row, selectedCell.col);
+    refreshFormatButtons();
+    setStatus(`${styleKey} ${nextVal ? 'aktif' : 'pasif'}.`, true);
+  }
+
+  function applyStyleToCellElement(row, col){
+    const cellEl = findCellElement(row, col);
+    if(!cellEl) return;
+    const fs = getCellFontSize(row, col);
+    const st = getCellStyle(row, col);
+    cellEl.style.fontSize = fs ? fs + 'px' : '';
+    cellEl.style.fontWeight = st.bold ? '700' : '';
+    cellEl.style.fontStyle = st.italic ? 'italic' : '';
+    cellEl.style.textDecoration = st.underline ? 'underline' : '';
+    cellEl.style.fontFamily = st.fontFamily ? st.fontFamily : '';
+    cellEl.style.color = st.color ? st.color : '';
+    cellEl.style.backgroundColor = st.backgroundColor ? st.backgroundColor : '';
+    cellEl.style.textAlign = st.textAlign ? st.textAlign : '';
+    cellEl.style.verticalAlign = st.verticalAlign ? st.verticalAlign : '';
+    
+    // Text wrap handling - default to wrap
+    const textWrap = st.textWrap || 'wrap';
+    if(textWrap === 'wrap'){
+      cellEl.style.whiteSpace = 'normal';
+      cellEl.style.wordWrap = 'break-word';
+      cellEl.style.overflow = '';
+      cellEl.style.textOverflow = '';
+    }else if(textWrap === 'overflow'){
+      cellEl.style.whiteSpace = 'nowrap';
+      cellEl.style.overflow = 'visible';
+      cellEl.style.wordWrap = '';
+      cellEl.style.textOverflow = '';
+    }else if(textWrap === 'clip'){
+      cellEl.style.whiteSpace = 'nowrap';
+      cellEl.style.overflow = 'hidden';
+      cellEl.style.textOverflow = 'ellipsis';
+      cellEl.style.wordWrap = '';
+    }
+    
+    // Sadece tek hücre seçiliyken cell-selected ekle
+    // Sütun veya satır seçiliyken ilgili class'ları koruyoruz
+    if(selectedCell && selectedCell.row === row && selectedCell.col === col && !selectedColumn && !selectedRow){
+      cellEl.classList.add('cell-selected');
+      selectedCellEl = cellEl;
+    }
+  }
+
+  function refreshFormatButtons(){
+    const st = selectedCell ? getCellStyle(selectedCell.row, selectedCell.col) : {};
+    const boldBtn = document.getElementById('btnBold');
+    const italicBtn = document.getElementById('btnItalic');
+    const underlineBtn = document.getElementById('btnUnderline');
+    if(boldBtn){ boldBtn.classList.toggle('active', !!st.bold); boldBtn.setAttribute('aria-pressed', !!st.bold); }
+    if(italicBtn){ italicBtn.classList.toggle('active', !!st.italic); italicBtn.setAttribute('aria-pressed', !!st.italic); }
+    if(underlineBtn){ underlineBtn.classList.toggle('active', !!st.underline); underlineBtn.setAttribute('aria-pressed', !!st.underline); }
+    
+    // Update alignment button icons
+    updateAlignButton(st.textAlign || 'left');
+    updateVerticalAlignButton(st.verticalAlign || 'top');
+    updateWrapButton(st.textWrap || 'wrap');
+  }
+
+  function selectCell(td){
+    const row = td.dataset.row;
+    const col = td.dataset.col;
+    if(!row || !col) return;
+
+    if(selectedCellEl){
+      selectedCellEl.classList.remove('cell-selected');
+    }
+    
+    // Sütun ve satır seçimini kaldır
+    clearColumnSelection();
+    clearRowSelection();
+    
+    selectedCell = { row, col };
+    selectedCellEl = td;
+    td.classList.add('cell-selected');
+
+    const fs = getCellFontSize(row, col) ?? tableFontSize;
+    const input = document.getElementById('fontSizeValue');
+    if(input) input.value = fs;
+    
+    const st = getCellStyle(row, col);
+    const fontSelect = document.getElementById('fontFamilySelect');
+    if(fontSelect && st.fontFamily) fontSelect.value = st.fontFamily;
+    else if(fontSelect) fontSelect.value = 'Arial';
+    
+    const colorPicker = document.getElementById('textColorPicker');
+    if(colorPicker && st.color) colorPicker.value = st.color;
+    else if(colorPicker) colorPicker.value = '#111827';
+    
+    const bgColorPicker = document.getElementById('bgColorPicker');
+    if(bgColorPicker && st.backgroundColor) bgColorPicker.value = st.backgroundColor;
+    else if(bgColorPicker) bgColorPicker.value = '#ffffff';
+    
+    refreshFormatButtons();
+    
+    // Excel notasyonu: Sütun indeksini bul
+    const table = td.closest('table');
+    if(table) {
+      const allCols = Array.from(table.querySelectorAll('thead th[data-col]'));
+      const colIndex = allCols.findIndex(th => th.dataset.col === col);
+      if(colIndex >= 0) {
+        const cellRef = getColumnLetter(colIndex) + row;
+        setStatus('Hücre seçildi: ' + cellRef + ' (' + col + ')', true);
+        return;
+      }
+    }
+    setStatus('Cell selected (' + row + ', ' + col + ').', true);
+  }
+
+  function findCellElement(row, col){
+    const host = document.getElementById('table');
+    if(!host) return null;
+    const table = host.querySelector('table');
+    if(!table) return null;
+    const colSel = (window.CSS && CSS.escape) ? CSS.escape(col) : col.replace(/"/g, '\"');
+    return table.querySelector('td[data-row="' + row + '"][data-col="' + colSel + '"]');
+  }
+
+  function restoreSelection(host){
+    if(!selectedCell) return;
+    const table = host.querySelector('table');
+    if(!table) return;
+    const colSel = (window.CSS && CSS.escape) ? CSS.escape(selectedCell.col) : selectedCell.col.replace(/"/g, '\"');
+    const td = table.querySelector('td[data-row="' + selectedCell.row + '"][data-col="' + colSel + '"]');
+    if(td){
+      td.classList.add('cell-selected');
+      selectedCellEl = td;
+      refreshFormatButtons();
+    }else{
+      selectedCell = null;
+      selectedCellEl = null;
+      refreshFormatButtons();
+    }
+  }
+
+  function attachRowResizeHandlers(host){
+    const table = host.querySelector('table');
+    if(!table) return;
+    const rows = table.querySelectorAll('tbody tr');
+    rows.forEach(tr => {
+      const rowIdx = tr.dataset.row;
+      const rownum = tr.querySelector('td.rownum');
+      if(!rowIdx || !rownum) return;
+      // Add bottom-edge handle for row height drag
+      rownum.classList.add('row-resizable');
+      const handle = rownum.querySelector('.row-resizer');
+      if(handle){
+        handle.addEventListener('mousedown', e => startRowResize(e, tr, table));
+      }
+      rownum.addEventListener('mousedown', e => maybeStartRowResizeFromEdge(e, tr, table));
+      rownum.addEventListener('mousemove', e => updateRowResizeHover(e, rownum, table));
+      rownum.addEventListener('mouseleave', () => {
+        rownum.classList.remove('row-resize-hot');
+        table.classList.remove('row-resize-hot');
+        if(!table.classList.contains('resize-hot')){
+          document.body.style.cursor = '';
+        }
+      });
+    });
+  }
+
+  function startRowResize(event, tr, table){
+    event.preventDefault();
+    const rowIdx = tr.dataset.row;
+    if(!rowIdx) return;
+    const startHeight = tr.getBoundingClientRect().height;
+    const startY = event.clientY;
+
+    table.classList.add('row-resize-hot');
+    document.body.style.cursor = 'row-resize';
+
+    function onMove(ev){
+      const delta = ev.clientY - startY;
+      const newHeight = clamp(startHeight + delta, MIN_ROW_HEIGHT, MAX_ROW_HEIGHT);
+      tr.style.height = newHeight + 'px';
+      const rownum = tr.querySelector('td.rownum');
+      if(rownum){ rownum.style.height = newHeight + 'px'; }
+      rowHeights[rowIdx] = newHeight;
+    }
+
+    function onUp(){
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+      tr.classList.remove('is-row-resizing');
+      table.classList.remove('row-resize-hot');
+      if(!table.classList.contains('resize-hot')){
+        document.body.style.cursor = '';
+      }
+    }
+
+    tr.classList.add('is-row-resizing');
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }
+
+  function maybeStartRowResizeFromEdge(event, tr, table){
+    const boundary = 10;
+    const rect = tr.getBoundingClientRect();
+    const dist = rect.bottom - event.clientY;
+    if(dist <= boundary && dist >= 0){
+      startRowResize(event, tr, table);
+    }
+  }
+
+  function updateRowResizeHover(event, rownum, table){
+    const boundary = 10;
+    const rect = rownum.getBoundingClientRect();
+    const dist = rect.bottom - event.clientY;
+    const hot = dist <= boundary && dist >= 0;
+    rownum.classList.toggle('row-resize-hot', hot);
+    table.classList.toggle('row-resize-hot', hot);
+    if(hot){
+      document.body.style.cursor = 'row-resize';
+    }else if(!table.classList.contains('resize-hot')){
+      document.body.style.cursor = '';
+    }
+  }
+
+  function setSheets(sheets, active){
+    const sel = document.getElementById('sheet');
+    sel.innerHTML = '';
+    for(const s of sheets){
+      const opt = document.createElement('option');
+      opt.value = s;
+      opt.textContent = s;
+      if(s === active) opt.selected = true;
+      sel.appendChild(opt);
+    }
+  }
+
+  async function upload(){
+    const f = document.getElementById('file').files[0];
+    if(!f){
+      setStatus('Lütfen bir .xlsx veya .csv seç.', false);
+      return;
+    }
+    // Send as multipart/form-data to backend
+    const form = new FormData();
+    form.append('file', f);
+
+    setStatus('Yükleniyor...');
+    const res = await fetch('/upload', { method:'POST', body: form });
+    if(!res.ok){
+      const t = await res.text();
+      setStatus('Hata: ' + t, false);
+      return;
+    }
+    const data = await res.json();
+    fileId = data.file_id;
+    version = data.version;
+    maxVersion = data.max_version || data.version;
+    setSheets(data.sheets, data.active_sheet);
+    const rowCount = data.preview?.row_count ?? '-';
+    renderPreview(data.preview);
+    setMeta('v' + version + ' | sheet: ' + data.active_sheet);
+    setStatus('Yüklendi. Komut yazabilirsin.');
+    updateHistoryButtons();
+  }
+
+  async function loadSheet(){
+    if(!fileId){
+      setStatus('Önce Excel yükle.', false);
+      return;
+    }
+    const sheet = document.getElementById('sheet').value;
+    setStatus('Sheet yükleniyor...');
+    const res = await fetch('/load_sheet', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ file_id: fileId, sheet_name: sheet })
+    });
+    const data = await res.json();
+    if(!res.ok){
+      setStatus('Hata: ' + (data.detail ?? JSON.stringify(data)), false);
+      return;
+    }
+    version = data.version;
+    maxVersion = data.max_version || data.version;
+    renderPreview(data.preview);
+    setMeta('v' + version + ' | sheet: ' + sheet);
+    setStatus('Sheet değişti.');
+    updateHistoryButtons();
+    hideConfirmButtons();
+    clearChangedCellsHighlight();
+  }
+
+  async function sendCmd(){
+    if(!fileId){
+      setStatus('Önce Excel yükle.', false);
+      return;
+    }
+    const msg = document.getElementById('cmd').value.trim();
+    if(!msg){
+      setStatus('Komut yaz.', false);
+      return;
+    }
+    
+    setStatus('Pivot Paşa çalışıyor...');
+    const res = await fetch('/chat', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ file_id: fileId, message: msg, mode: selectedMode })
+    });
+    const data = await res.json();
+    if(!data.ok){
+      renderPreview(data.preview);
+      setMeta('v' + data.version);
+      setStatus(data.message, false);
+      updateHistoryButtons();
+      hideConfirmButtons();
+      return;
+    }
+    version = data.version;
+    maxVersion = data.max_version || data.version;
+    renderPreview(data.preview);
+    setMeta('v' + version);
+    setStatus(data.message, true);
+    updateHistoryButtons();
+    
+    // Onay gerekiyorsa onay butonlarını göster
+    if (data.needs_confirmation) {
+      pendingChangedCells = data.changed_cells || [];
+      renderPreview(data.preview); // Highlight'ları uygulamak için tekrar render
+      showConfirmButtons();
+    } else {
+      clearChangedCellsHighlight();
+      hideConfirmButtons();
+    }
+  }
+
+  function showConfirmButtons() {
+    const confirmDiv = document.getElementById('confirmButtons');
+    if(confirmDiv) confirmDiv.style.display = 'block';
+  }
+
+  function hideConfirmButtons() {
+    const confirmDiv = document.getElementById('confirmButtons');
+    if(confirmDiv) confirmDiv.style.display = 'none';
+  }
+
+  async function confirmChange(action) {
+    if(!fileId){
+      setStatus('Önce Excel yükle.', false);
+      return;
+    }
+    
+    setStatus(action === 'apply' ? 'Değişiklik uygulanıyor...' : 'İptal ediliyor...');
+    const res = await fetch('/confirm', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ file_id: fileId, action: action })
+    });
+    const data = await res.json();
+    
+    if(!data.ok){
+      setStatus(data.message, false);
+      return;
+    }
+    
+    version = data.version;
+    maxVersion = data.max_version || data.version;
+    renderPreview(data.preview);
+    setMeta('v' + version);
+    setStatus(data.message, true);
+    updateHistoryButtons();
+    hideConfirmButtons();
+    clearChangedCellsHighlight();
+    
+    // Komutu temizle
+    document.getElementById('cmd').value = '';
+  }
+
+  async function undo(){
+    if(!fileId){
+      setStatus('Önce Excel yükle.', false);
+      return;
+    }
+    setStatus('Geri alınıyor...');
+    const res = await fetch('/undo', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ file_id: fileId })
+    });
+    const data = await res.json();
+    if(!data.ok){
+      setStatus(data.message, false);
+      updateHistoryButtons();
+      return;
+    }
+    version = data.version;
+    maxVersion = data.max_version || maxVersion;
+    renderPreview(data.preview);
+    setMeta('v' + version);
+    setStatus(data.message, true);
+    updateHistoryButtons();
+    hideConfirmButtons();
+    clearChangedCellsHighlight();
+  }
+
+  async function redo(){
+    if(!fileId){
+      setStatus('Önce Excel yükle.', false);
+      return;
+    }
+    setStatus('İleri alınıyor...');
+    const res = await fetch('/redo', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ file_id: fileId })
+    });
+    const data = await res.json();
+    if(!data.ok){
+      setStatus(data.message, false);
+      updateHistoryButtons();
+      return;
+    }
+    version = data.version;
+    maxVersion = data.max_version || maxVersion;
+    renderPreview(data.preview);
+    setMeta('v' + version);
+    setStatus(data.message, true);
+    updateHistoryButtons();
+    hideConfirmButtons();
+    clearChangedCellsHighlight();
+  }
+
+  function download(){
+    if(!fileId){
+      setStatus('Önce Excel yükle.', false);
+      return;
+    }
+    window.location.href = '/download/' + fileId;
+  }
+
+  // Klavye kısayolları: Ctrl+Z (undo), Ctrl+Y (redo), ESC (seçimi kaldır)
+  document.addEventListener('keydown', function(e){
+    // ESC tuşuna basıldığında seçimleri kaldır
+    if(e.key === 'Escape'){
+      clearColumnSelection();
+      clearRowSelection();
+      if(selectedCellEl){
+        selectedCellEl.classList.remove('cell-selected');
+        selectedCellEl = null;
+      }
+      selectedCell = null;
+      return;
+    }
+    
+    // Eğer bir input alanında yazıyorsa shortcut'ları çalıştırma
+    const target = e.target;
+    if(target.tagName === 'INPUT' || target.tagName === 'TEXTAREA'){
+      return;
+    }
+    
+    if(e.ctrlKey || e.metaKey){
+      if(e.key === 'z' || e.key === 'Z'){
+        e.preventDefault();
+        undo();
+      } else if(e.key === 'y' || e.key === 'Y'){
+        e.preventDefault();
+        redo();
+      }
+    }
+  });
+
+  // Tablo dışına tıkladığında sütun ve satır seçimini kaldır
+  document.addEventListener('click', function(e){
+    if(!selectedColumn && !selectedRow) return; // Seçili sütun veya satır yoksa hiçbir şey yapma
+    
+    const target = e.target;
+    
+    // Tıklanan yer sütun başlığı mı?
+    const isColumnHeader = target.closest('th[data-col]');
+    if(isColumnHeader) return;
+    
+    // Tıklanan yer satır numarası mı?
+    const isRowHeader = target.closest('td.rownum[data-row]');
+    if(isRowHeader) return;
+    
+    // Tıklanan yer hücre mi?
+    const isCell = target.closest('td[data-col]');
+    if(isCell) return; // selectCell zaten sütun/satır seçimini kaldıracak
+    
+    // Tıklanan yer formatting kontrolü mü?
+    const isControl = target.closest('.preview-controls, .format-btn, .color-picker-label, .stepper, #fontSizeValue, #fontFamilySelect, #textColorPicker, #bgColorPicker');
+    if(isControl) return;
+    
+    // Tıklanan yer col-resizer veya row-resizer mı?
+    if(target.classList.contains('col-resizer') || target.classList.contains('row-resizer')) return;
+    
+    // Hiçbiri değilse sütun ve satır seçimini kaldır
+    clearColumnSelection();
+    clearRowSelection();
+  });
+
+
+</script>
+</body>
+</html>

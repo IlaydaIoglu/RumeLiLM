@@ -1,0 +1,21 @@
+fatura_no,tarih,musteri,kategori,aciklama,tutar,kdv_orani,kdv_tutari,genel_toplam,durum
+FAT-2024-001,2024-01-05,Akın Tekstil A.Ş.,Satış,Kumaş satışı - 500 metre,12500.00,0.20,2500.00,15000.00,Ödendi
+FAT-2024-002,2024-01-12,Demir İnşaat Ltd.,Satış,Demir profil teslimatı,8750.00,0.20,1750.00,10500.00,Ödendi
+FAT-2024-003,2024-01-18,Ofis Malzemeleri AS,Gider,Kırtasiye alımı,1200.00,0.20,240.00,1440.00,Ödendi
+FAT-2024-004,2024-01-25,Yıldız Gıda Ltd.,Satış,Ambalaj malzemesi,5400.00,0.10,540.00,5940.00,Beklemede
+FAT-2024-005,2024-02-03,Akın Tekstil A.Ş.,Satış,İplik satışı - 200 kg,9800.00,0.20,1960.00,11760.00,Ödendi
+FAT-2024-006,2024-02-09,Lojistik Plus A.Ş.,Gider,Nakliye hizmeti,3200.00,0.20,640.00,3840.00,Ödendi
+FAT-2024-007,2024-02-14,Karadeniz Market,Satış,Raf sistemi satışı,6700.00,0.20,1340.00,8040.00,Gecikmiş
+FAT-2024-008,2024-02-20,Demir İnşaat Ltd.,Satış,Boru ve bağlantı,11300.00,0.20,2260.00,13560.00,Ödendi
+FAT-2024-009,2024-02-28,Elektrik Teknik AS,Gider,Bakım-onarım hizmeti,2800.00,0.20,560.00,3360.00,Ödendi
+FAT-2024-010,2024-03-04,Yıldız Gıda Ltd.,Satış,Soğuk hava deposu kirası,4500.00,0.20,900.00,5400.00,Ödendi
+FAT-2024-011,2024-03-11,Bulut Yazılım Ltd.,Gider,Muhasebe yazılımı lisansı,7200.00,0.20,1440.00,8640.00,Ödendi
+FAT-2024-012,2024-03-15,Karadeniz Market,Satış,Soğutucu ünite,14800.00,0.20,2960.00,17760.00,Beklemede
+FAT-2024-013,2024-03-22,Akın Tekstil A.Ş.,Satış,Boya ve kimyasal,3950.00,0.10,395.00,4345.00,Ödendi
+FAT-2024-014,2024-03-28,Ofis Malzemeleri AS,Gider,Yazıcı ve sarf malzeme,2100.00,0.20,420.00,2520.00,Ödendi
+FAT-2024-015,2024-04-05,Lojistik Plus A.Ş.,Gider,Araç kiralama,5600.00,0.20,1120.00,6720.00,Ödendi
+FAT-2024-016,2024-04-10,Demir İnşaat Ltd.,Satış,Çelik konstrüksiyon,22400.00,0.20,4480.00,26880.00,Ödendi
+FAT-2024-017,2024-04-18,Yıldız Gıda Ltd.,Satış,Konveyör bant,9100.00,0.20,1820.00,10920.00,Gecikmiş
+FAT-2024-018,2024-04-24,Bulut Yazılım Ltd.,Gider,Sunucu barındırma,1800.00,0.20,360.00,2160.00,Ödendi
+FAT-2024-019,2024-05-02,Akın Tekstil A.Ş.,Satış,Tekstil makinesi yedek parça,6300.00,0.20,1260.00,7560.00,Ödendi
+FAT-2024-020,2024-05-09,Karadeniz Market,Satış,Soğutma kompresörü,18500.00,0.20,3700.00,22200.00,Beklemede

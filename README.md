@@ -1,49 +1,49 @@
 # RumeLiLM
 
-### *Pivot Paşa ile Veriye Soru Sor*
+### *Ask Your Data with Pivot Paşa*
 
-> Excel formülü bilmeden, pivot table kurmadan — sadece Türkçe yaz, Pivot Paşa analiz etsin.
+> No Excel formulas, no pivot tables — just type in Turkish, let Pivot Paşa analyze.
 
-![RumeLiLM Arayüz](screenshot.png)
+![RumeLiLM Interface](screenshot.png)
 
 
-## Özellikler
+## Features
 
-- **Türkçe Doğal Dil Komutları** — "Fiyat sütununu büyükten küçüğe sırala", "Toplam KDV tutarı nedir?" gibi sorgular
-- **Excel & CSV Desteği** — .xlsx ve .csv dosyalarını yükle, analiz et, düzenle
-- **Analiz & Düzenleme Modları** — Sadece analiz yap ya da tabloyu doğrudan değiştir
-- ↩**Versiyon Kontrolü** — Undo/Redo ile her değişikliği geri al
-- **Onay Sistemi** — Değişikliği uygulamadan önce önizle
-- **Pivot Paşa** — AWS Bedrock üzerinde çalışan Claude destekli akıllı asistan
+- **Turkish Natural Language Commands** — Queries like "Sort the Price column descending", "What's the total VAT amount?"
+- **Excel & CSV Support** — Upload, analyze, and edit .xlsx and .csv files
+- **Analyze & Edit Modes** — Just analyze or directly modify the table
+- **Version Control** — Undo/Redo every change
+- **Confirmation System** — Preview changes before applying
+- **Pivot Paşa** — Claude-powered smart assistant running on AWS Bedrock
 
-## Kurulum
+## Installation
 
-### Gereksinimler
+### Requirements
 
 - Python 3.10+
-- AWS hesabı (Bedrock Claude erişimi)
+- AWS account (Bedrock Claude access)
 
-### Adımlar
+### Steps
 
 ```bash
-# 1. Repo'yu klonla
-git clone https://github.com/kullanici_adin/RumeLiLM.git
+# 1. Clone the repo
+git clone https://github.com/your_username/RumeLiLM.git
 cd RumeLiLM
 
-# 2. Sanal ortam oluştur
+# 2. Create virtual environment
 python -m venv .venv
 source .venv/bin/activate  # macOS/Linux
 # .venv\Scripts\activate   # Windows
 
-# 3. Paketleri yükle
+# 3. Install packages
 pip install -r requirements.txt
 
-# 4. .env dosyası oluştur
+# 4. Create .env file
 cp .env.example .env
-# .env dosyasını kendi AWS bilgilerinle doldur
+# Fill in .env with your AWS credentials
 ```
 
-### .env Yapılandırması
+### .env Configuration
 
 ```env
 AWS_ACCESS_KEY_ID=your_access_key
@@ -56,57 +56,57 @@ LLM_TEMPERATURE=0.2
 
 ---
 
-## Çalıştırma
+## Running
 
 ```bash
 uvicorn app:app --reload --port 8000
 ```
 
-Tarayıcıda aç: http://localhost:8000
+Open in browser: http://localhost:8000
 
-## Kullanım
+## Usage
 
-1. Excel veya CSV dosyanı yükle
-2. **Analiz** veya **Düzenleme** modunu seç
-3. Türkçe komutunu yaz:
+1. Upload your Excel or CSV file
+2. Select **Analyze** or **Edit** mode
+3. Type your Turkish command:
 
 ```
-"Toplam satır sayısı kaç?"
-"Fiyat sütununu büyükten küçüğe sırala"
-"Durum = Ödendi olanları filtrele"
-"Yeni bir Toplam sütunu ekle, Fiyat × Adet olsun"
-"Bu ay en yüksek gider kalemi nedir?"
+"How many total rows are there?"
+"Sort the Price column from high to low"
+"Filter where Status = Paid"
+"Add a new Total column, Price × Quantity"
+"What's the highest expense item this month?"
 ```
 
 ---
 
-## Proje Yapısı
+## Project Structure
 
 ```
 RumeLiLM/
-├── app.py          # FastAPI uygulaması
-├── excel_ops.py    # Pandas işlemleri ve LLM entegrasyonu
-├── llm_helper.py   # AWS Bedrock Claude bağlantısı
-├── storage.py      # Lokal dosya depolama
+├── app.py          # FastAPI application
+├── excel_ops.py    # Pandas operations and LLM integration
+├── llm_helper.py   # AWS Bedrock Claude connection
+├── storage.py      # Local file storage
 ├── history.py      # Event logging
-├── templates/      # HTML şablonları
-├── static/         # CSS, JS dosyaları
-└── data/           # Yüklenen dosyalar ve versiyonlar
+├── templates/      # HTML templates
+├── static/         # CSS, JS files
+└── data/           # Uploaded files and versions
 ```
 
 ## API Endpoints
 
-| Endpoint | Method | Açıklama |
-|----------|--------|----------|
-| `/` | GET | Ana sayfa |
-| `/upload` | POST | Dosya yükleme |
-| `/chat` | POST | Komut gönderme |
-| `/confirm` | POST | Değişikliği onayla/reddet |
-| `/undo` | POST | Geri al |
-| `/redo` | POST | İleri al |
-| `/download/{file_id}` | GET | Dosyayı indir |
-| `/history` | GET | İşlem geçmişi |
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/` | GET | Home page |
+| `/upload` | POST | File upload |
+| `/chat` | POST | Send command |
+| `/confirm` | POST | Approve/reject change |
+| `/undo` | POST | Undo |
+| `/redo` | POST | Redo |
+| `/download/{file_id}` | GET | Download file |
+| `/history` | GET | Action history |
 
-## Lisans
+## License
 
 MIT

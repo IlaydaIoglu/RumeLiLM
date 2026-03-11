@@ -107,6 +107,3 @@ RumeLiLM/
 | `/download/{file_id}` | GET | Download file |
 | `/history` | GET | Action history |
 
-## License
-
-MIT

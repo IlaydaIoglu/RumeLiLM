@@ -49,7 +49,7 @@ cp .env.example .env
 AWS_ACCESS_KEY_ID=your_access_key
 AWS_SECRET_ACCESS_KEY=your_secret_key
 AWS_DEFAULT_REGION=us-east-1
-BEDROCK_MODEL_ID=anthropic.claude-3-haiku-20240307-v1:0
+BEDROCK_MODEL_ID=anthropic.claude-3-7-sonnet-20250219-v1:0
 LLM_MAX_TOKENS=2000
 LLM_TEMPERATURE=0.2
 ```

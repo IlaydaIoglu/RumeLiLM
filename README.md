@@ -27,7 +27,7 @@
 
 ```bash
 # 1. Clone the repo
-git clone https://github.com/your_username/RumeLiLM.git
+git clone https://github.com/IlaydaIoglu/RumeLiLM.git
 cd RumeLiLM
 
 # 2. Create virtual environment
